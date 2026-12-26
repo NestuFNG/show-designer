@@ -494,16 +494,7 @@ export class ProjectLoadService {
 
     this.afterLoad();
 
-    const queryParams: Params = {
-      id: '',
-      token: '',
-      reset: null,
-    };
-    this.router.navigate([], {
-      relativeTo: this.activatedRoute,
-      queryParams,
-      queryParamsHandling: 'merge', // remove to replace all query params by provided
-    });
+    this.showAddress(project);
   }
 
   template() {
@@ -520,6 +511,31 @@ export class ProjectLoadService {
     this.selectScenesPresetComposition();
     this.afterLoad();
     this.fixtureLibraryService.checkVersions(project.fixtureProfiles);
+    this.showAddress(project);
+  }
+
+  // go on with a project the browser kept, with the changes which were not saved (see ProjectDraftService)
+  openDraft(project: Project) {
+    this.projectService.project = project;
+
+    this.selectScenesPresetComposition();
+    this.afterLoad();
+    this.fixtureLibraryService.checkVersions(project.fixtureProfiles);
+    this.showAddress(project);
+  }
+
+  // the address opens the project again after a reload, a project never saved has none
+  private showAddress(project: Project) {
+    const queryParams: Params = {
+      id: project.id || '',
+      token: (project.id && project.shareToken) || '',
+      reset: null,
+    };
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams,
+      queryParamsHandling: 'merge', // remove to replace all query params by provided
+    });
   }
 
   // the composition the timeline shows after a state of the project has been put back.

@@ -332,6 +332,13 @@ export class PreviewService implements OnDestroy {
     mesh.castShadow = false;
   }
 
+  // the stage from one corner to the opposite one, in cm
+  getStageSize(): number {
+    const project = this.projectService.project;
+
+    return Math.hypot(project.stageWidthCm, project.stageHeightCm, project.stageDepthCm);
+  }
+
   public updateStage() {
     if (!this.scene) {
       return;
@@ -350,8 +357,9 @@ export class PreviewService implements OnDestroy {
     }
     this.stageMeshes = [];
 
-    // Ground
-    geometry = new THREE.PlaneGeometry(5000, 5000);
+    // Ground, which goes on behind the stage however far it is looked at from (see PreviewComponent.updateZoomLimits)
+    const groundSize = Math.max(5000, this.getStageSize() * 6);
+    geometry = new THREE.PlaneGeometry(groundSize, groundSize);
     mesh = new THREE.Mesh(geometry, this.stageMaterial);
     this.prepareStageMesh(mesh);
     mesh.position.set(0, 0, 0);

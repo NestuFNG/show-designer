@@ -581,6 +581,16 @@ describe('ProjectLoadService opening projects', () => {
 
     expect(projectService.project.id).toBeUndefined();
     expect(projectService.project.name).toBe('Imported');
+    // the address no longer names the project which was open before
+    expect(navigate.calls.mostRecent().args[1].queryParams).toEqual({ id: '', token: '', reset: null });
+  });
+
+  it('goes on with the changes of a project the browser kept, under the address of the project', () => {
+    service.openDraft(new Project({ ...projectWithSelectedPreset(), id: 5, shareToken: 'token' }));
+
+    expect(projectService.project.id).toBe(5);
+    expect(presetService.selectedPreset.uuid).toBe('preset-1');
+    expect(navigate.calls.mostRecent().args[1].queryParams).toEqual({ id: 5, token: 'token', reset: null });
   });
 
   it('puts the fixtures without a universe into the first one', () => {

@@ -21,6 +21,9 @@ export class HotkeyTargetExcludeService {
     'time',
   ];
 
+  // the kinds of input the enter key does nothing to
+  private static readonly inputTypesWithoutEnter = ['checkbox', 'radio', 'range'];
+
   constructor() {}
 
   // the fields which handle the keys of the designer themselves: the space bar opens a list,
@@ -50,5 +53,25 @@ export class HotkeyTargetExcludeService {
     }
 
     return target.nodeName === 'INPUT' && HotkeyTargetExcludeService.textInputTypes.indexOf((target.type || 'text').toLowerCase()) >= 0;
+  }
+
+  // Does the enter key mean something to what is in focus already? A button or a link is only pressed with it by a user
+  // who got there with the keyboard: one who has just clicked it doesn't expect to do the same once more.
+  excludeEnter(event: any): boolean {
+    const target = event.target;
+
+    if (!target?.nodeName || target === document) {
+      return false;
+    }
+
+    if (target.nodeName === 'INPUT') {
+      return HotkeyTargetExcludeService.inputTypesWithoutEnter.indexOf((target.type || 'text').toLowerCase()) < 0;
+    }
+
+    if (target.nodeName === 'A' || target.nodeName === 'BUTTON') {
+      return target.matches(':focus-visible');
+    }
+
+    return this.exclude(event) || target.getAttribute('role') === 'button';
   }
 }

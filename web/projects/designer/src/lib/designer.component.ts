@@ -5,6 +5,7 @@ import {
   HostBinding,
   HostListener,
   Input,
+  OnDestroy,
   OnInit,
   ViewChild,
   ViewEncapsulation,
@@ -12,6 +13,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { DmxChannelsComponent } from './dmx-channels/dmx-channels.component';
+import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { DesignerLayout } from './designer-layout';
 import { PreviewComponent } from './preview/preview.component';
@@ -27,8 +29,10 @@ import { FixtureService } from './services/fixture.service';
 import { HotkeyTargetExcludeService } from './services/hotkey-target-exclude.service';
 import { IntroService } from './services/intro.service';
 import { PresetService } from './services/preset.service';
+import { ProjectDraftService } from './services/project-draft.service';
 import { ProjectLoadService } from './services/project-load.service';
 import { ProjectService } from './services/project.service';
+import { SceneService } from './services/scene.service';
 import { TimelineService } from './services/timeline.service';
 import { UserEnsureLoginService } from './services/user-ensure-login.service';
 import { UserService } from './services/user.service';
@@ -53,7 +57,7 @@ import { EnginePreviewService } from './services/engine-preview.service';
   encapsulation: ViewEncapsulation.None,
   standalone: false,
 })
-export class DesignerComponent implements OnInit, AfterViewInit {
+export class DesignerComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input()
   set menuHeightPx(value: number) {
     this.configService.menuHeightPx = value;
@@ -212,6 +216,8 @@ export class DesignerComponent implements OnInit, AfterViewInit {
     public layoutService: LayoutService,
     public aiLooksService: AiLooksService,
     private enginePreviewService: EnginePreviewService,
+    private projectDraftService: ProjectDraftService,
+    private sceneService: SceneService,
     private elementRef: ElementRef
   ) {
     this.configService.menuHeightChanged.subscribe(() => {
@@ -241,6 +247,9 @@ export class DesignerComponent implements OnInit, AfterViewInit {
 
     this.hardwarePromoService.countSession();
 
+    // two fingers on the touchpad don't go back a page (see designer.component.scss)
+    document.documentElement.classList.add('designer-open');
+
     if (localStorage.getItem('language')) {
       this.translateService.use(localStorage.getItem('language'));
     } else {
@@ -260,7 +269,11 @@ export class DesignerComponent implements OnInit, AfterViewInit {
     const projectName = urlParams.get('name');
     let shareToken = urlParams.get('token');
 
-    if (Number.parseInt(projectId, 10) === ProjectLoadService.templateProjectId) {
+    // changes which were not saved: the ones of the project the address names, or the latest ones
+    const linkedTemplate = Number.parseInt(projectId, 10) === ProjectLoadService.templateProjectId;
+    this.projectDraftService.start(!projectId || linkedTemplate);
+
+    if (linkedTemplate) {
       // a link to the template, like the designer put into the address up to October 2026 (and still kept in bookmarks
       // and the history of the browser): it starts a new project from the template, like opening the designer without
       // a link. Opened as the template itself, the audio files picked for its compositions were refused, as were saving
@@ -292,6 +305,21 @@ export class DesignerComponent implements OnInit, AfterViewInit {
     } else {
       // load the new project template
       this.projectLoadService.template();
+    }
+  }
+
+  ngOnDestroy() {
+    this.projectDraftService.stop();
+    document.documentElement.classList.remove('designer-open');
+  }
+
+  // Ask before the page is left with changes which are not saved. The browser asks in its own words, and only a user who
+  // has done something on the page.
+  @HostListener('window:beforeunload', ['$event'])
+  handleBeforeUnload(event: any) {
+    if (this.projectDraftService.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = true;
     }
   }
 
@@ -389,9 +417,16 @@ export class DesignerComponent implements OnInit, AfterViewInit {
     }
   }
 
+  // the changes which are not saved are lost with the project: does the user want that? (without any, there is nothing to
+  // ask)
+  private letGoOfChanges(): Observable<boolean> {
+    return this.projectDraftService.hasUnsavedChanges()
+      ? this.warningDialogService.show('designer.misc.warning-proceed-unsaved')
+      : of(true);
+  }
+
   projectNew() {
-    this.warningDialogService
-      .show('designer.misc.warning-proceed-unsaved')
+    this.letGoOfChanges()
       .pipe(
         map((result) => {
           if (result) {
@@ -403,8 +438,7 @@ export class DesignerComponent implements OnInit, AfterViewInit {
   }
 
   projectOpen() {
-    this.warningDialogService
-      .show('designer.misc.warning-proceed-unsaved')
+    this.letGoOfChanges()
       .pipe(
         map((result) => {
           if (result) {
@@ -445,8 +479,7 @@ export class DesignerComponent implements OnInit, AfterViewInit {
   }
 
   projectImport() {
-    this.warningDialogService
-      .show('designer.misc.warning-proceed-unsaved')
+    this.letGoOfChanges()
       .pipe(
         map((result) => {
           if (result) {
@@ -493,7 +526,7 @@ export class DesignerComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    if (this.hotkeyTargetExcludeService.exclude(event)) {
+    if (this.handleSceneStep(event) || this.hotkeyTargetExcludeService.exclude(event)) {
       return;
     }
 
@@ -522,6 +555,39 @@ export class DesignerComponent implements OnInit, AfterViewInit {
       event.stopPropagation();
       event.preventDefault();
     }
+  }
+
+  // The enter key plays the next scene of the list, shift+enter the one before: a cue after the other. It belongs to a
+  // dialog or a menu which is open, and to the host outside of the designer. (The DMX channels leave the rest of the
+  // designer to be used, and show what a scene puts on them.)
+  private handleSceneStep(event: any): boolean {
+    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) {
+      return false;
+    }
+
+    const designer: HTMLElement = this.elementRef.nativeElement;
+    const inDesigner = event.target === document || event.target === document.body || designer.contains(event.target);
+    const dialogs = Array.from(document.querySelectorAll('modal-container')).filter((dialog) => !dialog.querySelector('.modal-dmx'));
+
+    if (
+      !inDesigner ||
+      designer.getClientRects().length === 0 ||
+      dialogs.length > 0 ||
+      document.querySelector('.dropdown-menu.show') ||
+      this.hotkeyTargetExcludeService.excludeEnter(event)
+    ) {
+      return false;
+    }
+
+    // holding the key down doesn't race through the scenes
+    if (!event.repeat) {
+      this.sceneService.stepScene(!event.shiftKey);
+    }
+
+    event.stopPropagation();
+    event.preventDefault();
+
+    return true;
   }
 
   // Undo and redo on ctrl/cmd+z and, both of the common ways to redo, on ctrl/cmd+y and

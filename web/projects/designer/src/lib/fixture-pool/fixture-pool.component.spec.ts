@@ -357,6 +357,7 @@ describe('FixturePoolComponent', () => {
 
       // the designer keeps them, as nobody else has a list of them
       expect(config.universes).toBe(pool.universes);
+      expect(TestBed.inject(ProjectService).project.universes).toBe(pool.universes);
     });
 
     it('opens the universes to be edited on a copy, and takes the ones edited', async () => {
