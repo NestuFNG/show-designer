@@ -1,9 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone, OnDestroy } from '@angular/core';
 
 @Injectable({
   providedIn: 'root',
 })
-export class HotkeyTargetExcludeService {
+export class HotkeyTargetExcludeService implements OnDestroy {
   // the kinds of input the user types text into. The others (a checkbox of the fixture
   // list, a slider, a color field) only take clicks and keep the focus afterwards.
   private static readonly textInputTypes = [
@@ -24,7 +24,32 @@ export class HotkeyTargetExcludeService {
   // the kinds of input the enter key does nothing to
   private static readonly inputTypesWithoutEnter = ['checkbox', 'radio', 'range'];
 
-  constructor() {}
+  // Does the user get around with the tab key? As long as the mouse has not been used, too: what is in focus then did not
+  // get there with a click. (:focus-visible does not tell: with the first key pressed, it matches what was clicked.)
+  private tabbing = true;
+
+  private tabListener = (event: KeyboardEvent) => {
+    if (event.key === 'Tab') {
+      this.tabbing = true;
+    }
+  };
+
+  private mouseListener = () => {
+    this.tabbing = false;
+  };
+
+  constructor(ngZone: NgZone) {
+    // there is nothing to show for it
+    ngZone.runOutsideAngular(() => {
+      document.addEventListener('keydown', this.tabListener, { capture: true, passive: true });
+      document.addEventListener('mousedown', this.mouseListener, { capture: true, passive: true });
+    });
+  }
+
+  ngOnDestroy() {
+    document.removeEventListener('keydown', this.tabListener, { capture: true });
+    document.removeEventListener('mousedown', this.mouseListener, { capture: true });
+  }
 
   // the fields which handle the keys of the designer themselves: the space bar opens a list,
   // the backspace deletes a character
@@ -69,7 +94,7 @@ export class HotkeyTargetExcludeService {
     }
 
     if (target.nodeName === 'A' || target.nodeName === 'BUTTON') {
-      return target.matches(':focus-visible');
+      return this.tabbing;
     }
 
     return this.exclude(event) || target.getAttribute('role') === 'button';

@@ -42,6 +42,25 @@ test.describe('The scenes', () => {
     await expect(playing).toHaveText('Cue 21');
   });
 
+  test('are played on after a button was clicked, which the enter key does not press once more', async ({ designer, page }) => {
+    await designer.open();
+    const scenes = designer.panel('Scenes');
+
+    // above the first one
+    await designer.clickTool(scenes, 'fa-plus', 'Add scene');
+    await expect(scenes.locator('.tree-node.selected')).toContainText('New Scene');
+    const rows = await scenes.locator('.tree-node').count();
+    await page.keyboard.press('Enter');
+    await expect(scenes.locator('.tree-node.selected')).toContainText('Cue 1');
+    expect(await scenes.locator('.tree-node').count()).toBe(rows);
+
+    // got to with the tab key, a button is pressed
+    await designer.tool(scenes, 'fa-folder-o').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(scenes.locator('.tree-node')).toHaveCount(rows + 1);
+  });
+
   test('stay as they are while the enter key is needed for something else', async ({ designer, page }) => {
     await designer.open();
     const playing = designer.previewPanel.getByText(/^Cue \d+$/);

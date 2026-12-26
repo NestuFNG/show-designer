@@ -952,7 +952,14 @@ describe('DesignerComponent', () => {
 
       it('go on with a checkbox or a button in focus which was clicked last, but not while something is typed', () => {
         press('Enter', {}, field('checkbox'));
-        press('Enter', {}, add('button', '', fixture.nativeElement));
+        const button = add('button', '', fixture.nativeElement);
+        button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        press('Enter', {}, button);
+        expect(stepScene).toHaveBeenCalledTimes(2);
+
+        // got to with the keyboard, the button is pressed
+        press('Tab');
+        expect(press('Enter', {}, button).defaultPrevented).toBe(false);
         expect(stepScene).toHaveBeenCalledTimes(2);
 
         expect(press('Enter', {}, field('text')).defaultPrevented).toBe(false);

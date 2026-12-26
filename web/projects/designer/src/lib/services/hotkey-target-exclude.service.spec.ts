@@ -46,16 +46,22 @@ describe('HotkeyTargetExcludeService', () => {
   it('presses a button with the enter key only for a user who got there with the keyboard', inject(
     [HotkeyTargetExcludeService],
     (service: HotkeyTargetExcludeService) => {
-      for (const name of ['button', 'a']) {
-        const element = document.createElement(name);
-        const matches = spyOn(element, 'matches').and.returnValue(true);
-        expect(service.excludeEnter({ target: element })).toBe(true);
-        expect(matches).toHaveBeenCalledWith(':focus-visible');
+      const excluded = () => ['button', 'a'].map((name) => service.excludeEnter({ target: document.createElement(name) }));
+      expect(excluded()).toEqual([true, true]);
 
-        // clicked with the mouse
-        matches.and.returnValue(false);
-        expect(service.excludeEnter({ target: element })).toBe(false);
-      }
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(excluded()).toEqual([false, false]);
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(excluded()).toEqual([false, false]);
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      expect(excluded()).toEqual([true, true]);
+
+      // it stops listening along with the designer
+      service.ngOnDestroy();
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(excluded()).toEqual([true, true]);
     }
   ));
 
