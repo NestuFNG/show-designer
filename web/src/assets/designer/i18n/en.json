@@ -119,7 +119,12 @@
       "save-title": "Save project",
       "name": "Name",
       "overwrite-warning": "Do you really want to overwrite the existing project with the same name?",
-      "migrated": "The project has been upgraded to the current designer-version."
+      "migrated": "The project has been upgraded to the current designer-version.",
+      "draft-title": "Unsaved changes",
+      "draft": "“{{name}}” has changes from {{date}} which were never saved. Do you want to go on with them?",
+      "draft-unnamed": "There is a project from {{date}} which was never saved. Do you want to go on with it?",
+      "draft-restore": "Restore",
+      "draft-discard": "Discard"
     },
     "scene": {
       "title": "Scenes",

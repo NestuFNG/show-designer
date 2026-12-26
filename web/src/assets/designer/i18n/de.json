@@ -119,7 +119,12 @@
       "save-title": "Projekt speichern",
       "name": "Name",
       "overwrite-warning": "Möchtest du das bestehende Projekt mit dem selben Namen wirklich überschreiben?",
-      "migrated": "Das Projekt wurde auf die aktuelle Designer-Version aktualisiert."
+      "migrated": "Das Projekt wurde auf die aktuelle Designer-Version aktualisiert.",
+      "draft-title": "Ungespeicherte Änderungen",
+      "draft": "«{{name}}» hat Änderungen vom {{date}}, die nie gespeichert wurden. Möchtest du damit weiterarbeiten?",
+      "draft-unnamed": "Es gibt ein Projekt vom {{date}}, das nie gespeichert wurde. Möchtest du damit weiterarbeiten?",
+      "draft-restore": "Wiederherstellen",
+      "draft-discard": "Verwerfen"
     },
     "scene": {
       "title": "Szenen",

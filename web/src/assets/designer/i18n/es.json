@@ -119,7 +119,12 @@
       "save-title": "Guardar proyecto",
       "name": "Nombre",
       "overwrite-warning": "¿Realmente deseas sobrescribir el proyecto existente con el mismo nombre?",
-      "migrated": "El proyecto ha sido actualizado a la versión actual del diseñador."
+      "migrated": "El proyecto ha sido actualizado a la versión actual del diseñador.",
+      "draft-title": "Cambios no guardados",
+      "draft": "«{{name}}» tiene cambios del {{date}} que nunca se guardaron. ¿Quieres continuar con ellos?",
+      "draft-unnamed": "Hay un proyecto del {{date}} que nunca se guardó. ¿Quieres continuar con él?",
+      "draft-restore": "Restaurar",
+      "draft-discard": "Descartar"
     },
     "scene": {
       "title": "Escenas",

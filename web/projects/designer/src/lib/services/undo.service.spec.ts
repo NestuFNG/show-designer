@@ -41,6 +41,28 @@ describe('UndoService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('tells when another project has been opened and when its state has changed, also by an undo', () => {
+    const states: number[] = [];
+    let opened = 0;
+    service.projectOpened.subscribe(() => opened++);
+    service.stateChanged.subscribe((state) => states.push(JSON.parse(state).stageWidthCm));
+
+    projectService.project.stageWidthCm = 800;
+    service.captureChanges();
+    service.captureChanges();
+    service.undo();
+    expect(states).toEqual([800, 600]);
+    expect(JSON.parse(service.state).stageWidthCm).toBe(600);
+    expect(opened).toBe(0);
+
+    projectService.project = new Project({ stageWidthCm: 1000 });
+    projectService.projectChanged.next();
+    expect(opened).toBe(1);
+    expect(service.state).toBeUndefined();
+    service.captureChanges();
+    expect(states).toEqual([800, 600, 1000]);
+  });
+
   it('has nothing to undo before something has been changed', () => {
     service.captureChanges();
 

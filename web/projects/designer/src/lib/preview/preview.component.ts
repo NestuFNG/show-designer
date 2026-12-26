@@ -462,7 +462,16 @@ export class PreviewComponent implements AfterViewInit, OnDestroy {
     if (!this.previewHidden && !this.layoutService.compact && !this.layoutService.isFolded('preview')) {
       // Update the controls
       if (this.controls) {
+        if (this.previewService.stageAndPositionsDirty) {
+          this.updateZoomLimits();
+        }
+
         this.controls.update();
+
+        // never look at the stage from below the ground
+        if (this.camera.position.y < 10) {
+          this.moveView(new THREE.Vector3(0, 10 - this.camera.position.y, 0));
+        }
       }
 
       this.updateFixtures(timeMillis);
@@ -613,16 +622,75 @@ export class PreviewComponent implements AfterViewInit, OnDestroy {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableKeys = false;
     this.controls.rotateSpeed = 0.05;
-    this.controls.zoomSpeed = 1.2;
+    this.controls.zoomSpeed = 2;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.25;
-    this.controls.screenSpacePanning = false;
-    this.controls.minDistance = 700;
-    // this.controls.zoom = 1000;
-    this.controls.maxDistance = 2000;
+    // the zoom goes to where the mouse is, e.g. to a fixture at the end of the truss, not only to the middle of the stage
+    this.controls.zoomToCursor = true;
+    this.controls.screenSpacePanning = true;
     this.controls.maxPolarAngle = Math.PI / 2;
     this.controls.target = new THREE.Vector3(0, 200, 0);
-    // this.controls.rotation = 100;
+    // what is looked at stays on the stage (see updateZoomLimits)
+    this.controls.cursor = this.controls.target.clone();
+    this.updateZoomLimits();
+
+    // before the controls take the wheel
+    this.ngZone.runOutsideAngular(() =>
+      this.canvas.addEventListener('wheel', (event) => this.onWheel(event), { capture: true, passive: true })
+    );
+  }
+
+  // how close and how far the stage can be looked at: from right in front of a fixture to the whole stage with room
+  // around it, however large it is
+  private updateZoomLimits() {
+    const stageSize = this.previewService.getStageSize();
+
+    this.controls.minDistance = 100;
+    this.controls.maxDistance = Math.max(2000, stageSize * 2);
+    this.controls.maxTargetRadius = stageSize / 2;
+
+    this.camera.far = Math.max(10000, this.controls.maxDistance + stageSize * 2);
+    this.camera.updateProjectionMatrix();
+  }
+
+  // What the zoom of the controls leaves out. Zooming in, they stop as soon as they are close to the point they turn
+  // around, however far away the fixture below the mouse still is: go on towards it, and take that point along (which
+  // stays on the stage). Zooming out, the stage comes back to the middle of the view.
+  private onWheel(event: WheelEvent) {
+    const zoomIn = event.deltaY < 0;
+    // A turn of a mouse wheel is 100 or a bit more, a touchpad sends many small ones. Pinched on a touchpad, or counted in
+    // lines (Firefox), they are smaller still, which the controls make up for the same way.
+    const scale = event.ctrlKey ? 10 : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+    const turn = Math.min((Math.abs(event.deltaY) * scale) / 100, 2);
+    let step: THREE.Vector3;
+
+    this.controls.zoomToCursor = zoomIn;
+
+    if (!zoomIn) {
+      step = this.controls.cursor
+        .clone()
+        .sub(this.controls.target)
+        .multiplyScalar(turn * 0.1);
+    } else if (this.controls.getDistance() < this.controls.minDistance * 1.05) {
+      const bounds = this.canvas.getBoundingClientRect();
+      const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+      const y = 1 - ((event.clientY - bounds.top) / bounds.height) * 2;
+
+      step = new THREE.Vector3(x, y, 0.5)
+        .unproject(this.camera)
+        .sub(this.camera.position)
+        .setLength(turn * 20);
+    } else {
+      return;
+    }
+
+    this.moveView(step);
+  }
+
+  // move the camera together with what it looks at
+  private moveView(step: THREE.Vector3) {
+    this.camera.position.add(step);
+    this.controls.target.add(step);
   }
 
   private setupScene() {

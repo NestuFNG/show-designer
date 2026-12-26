@@ -30,8 +30,10 @@ import { FixtureService } from './services/fixture.service';
 import { IntroService } from './services/intro.service';
 import { LayoutService } from './services/layout.service';
 import { PresetService } from './services/preset.service';
+import { ProjectDraftService } from './services/project-draft.service';
 import { ProjectLoadService } from './services/project-load.service';
 import { ProjectService } from './services/project.service';
+import { SceneService } from './services/scene.service';
 import { TimelineService } from './services/timeline.service';
 import { UndoService } from './services/undo.service';
 import { UserEnsureLoginService } from './services/user-ensure-login.service';
@@ -68,6 +70,7 @@ describe('DesignerComponent', () => {
   let warn: jasmine.Spy;
   let showError: jasmine.Spy;
   let warningAnswer: boolean;
+  let unsavedChanges: jasmine.Spy;
 
   beforeEach(() => {
     stored = {};
@@ -108,6 +111,7 @@ describe('DesignerComponent', () => {
     spyOn(projectLoadService, 'template');
     spyOn(projectLoadService, 'new');
 
+    unsavedChanges = spyOn(TestBed.inject(ProjectDraftService), 'hasUnsavedChanges').and.returnValue(false);
     warningAnswer = true;
     warn = spyOn(TestBed.inject(WarningDialogService), 'show').and.callFake(() => of(warningAnswer));
     showError = spyOn(TestBed.inject(ErrorDialogService), 'show').and.returnValue(of(true));
@@ -491,6 +495,19 @@ describe('DesignerComponent', () => {
   describe('the project menu', () => {
     beforeEach(async () => {
       await open();
+      unsavedChanges.and.returnValue(true);
+    });
+
+    it('does not ask about unsaved changes, when there are none', () => {
+      unsavedChanges.and.returnValue(false);
+
+      click('designer.navigation.project-new');
+      click('designer.navigation.project-open');
+      click('designer.navigation.project-import');
+
+      expect(warn).not.toHaveBeenCalled();
+      expect(projectLoadService.new).toHaveBeenCalled();
+      expect(show).toHaveBeenCalledTimes(2);
     });
 
     it('starts a new project, once the unsaved changes may go', () => {
@@ -626,6 +643,55 @@ describe('DesignerComponent', () => {
       input.dispatchEvent(new Event('blur'));
 
       expect(project.name).toBe('Punk');
+    });
+  });
+
+  describe('the changes which are not saved', () => {
+    let start: jasmine.Spy;
+
+    beforeEach(() => {
+      start = spyOn(TestBed.inject(ProjectDraftService), 'start');
+    });
+
+    // (the event itself would reach Karma as well, which takes it for a page being reloaded)
+    function leave(): Event {
+      const event = new Event('beforeunload', { cancelable: true });
+      component.handleBeforeUnload(event);
+      return event;
+    }
+
+    it('are asked about before the page is left', async () => {
+      await open();
+      expect(leave().defaultPrevented).toBe(false);
+
+      unsavedChanges.and.returnValue(true);
+      expect(leave().defaultPrevented).toBe(true);
+    });
+
+    it('are looked for in the project named by the link, or in any one without a link', async () => {
+      linked('?id=5');
+      await open();
+      expect(start.calls.mostRecent().args).toEqual([false]);
+
+      linked('');
+      await open();
+      expect(start.calls.mostRecent().args).toEqual([true]);
+
+      // the template is no project of the user
+      linked('?id=1');
+      await open();
+      expect(start.calls.mostRecent().args).toEqual([true]);
+    });
+
+    it('are left in the browser when the designer closes, and the touchpad goes back a page again', async () => {
+      const stop = spyOn(TestBed.inject(ProjectDraftService), 'stop');
+      await open();
+      expect(getComputedStyle(document.documentElement).overscrollBehaviorX).toBe('none');
+
+      fixture.destroy();
+
+      expect(stop).toHaveBeenCalled();
+      expect(getComputedStyle(document.documentElement).overscrollBehaviorX).toBe('auto');
     });
   });
 
@@ -854,6 +920,82 @@ describe('DesignerComponent', () => {
       expect(press('o', { metaKey: true }).defaultPrevented).toBe(true);
 
       expect(show).toHaveBeenCalledWith(ProjectBrowserComponent, { keyboard: true, ignoreBackdropClick: false });
+    });
+
+    describe('going through the scenes', () => {
+      let stepScene: jasmine.Spy;
+      let added: HTMLElement[];
+
+      beforeEach(() => {
+        stepScene = spyOn(TestBed.inject(SceneService), 'stepScene');
+        added = [];
+      });
+
+      afterEach(() => {
+        added.forEach((element) => element.remove());
+      });
+
+      function add(name: string, className = '', parent: HTMLElement = document.body): HTMLElement {
+        const element = document.createElement(name);
+        element.className = className;
+        parent.appendChild(element);
+        added.push(element);
+        return element;
+      }
+
+      it('play the next one with enter, the one before with shift and enter', () => {
+        expect(press('Enter').defaultPrevented).toBe(true);
+        press('Enter', { shiftKey: true }, document.body);
+
+        expect(stepScene.calls.allArgs()).toEqual([[true], [false]]);
+      });
+
+      it('go on with a checkbox or a button in focus which was clicked last, but not while something is typed', () => {
+        press('Enter', {}, field('checkbox'));
+        const button = add('button', '', fixture.nativeElement);
+        button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        press('Enter', {}, button);
+        expect(stepScene).toHaveBeenCalledTimes(2);
+
+        // got to with the keyboard, the button is pressed
+        press('Tab');
+        expect(press('Enter', {}, button).defaultPrevented).toBe(false);
+        expect(stepScene).toHaveBeenCalledTimes(2);
+
+        expect(press('Enter', {}, field('text')).defaultPrevented).toBe(false);
+        expect(stepScene).toHaveBeenCalledTimes(2);
+      });
+
+      it('take one at a time, however long the key is held down', () => {
+        press('Enter');
+        expect(press('Enter', { repeat: true }).defaultPrevented).toBe(true);
+
+        expect(stepScene).toHaveBeenCalledTimes(1);
+      });
+
+      it('leave the key to a dialog or a menu which is open, except the DMX channels', () => {
+        const dialog = add('modal-container');
+        press('Enter');
+        expect(stepScene).not.toHaveBeenCalled();
+
+        add('div', 'modal-dmx', dialog);
+        press('Enter');
+        expect(stepScene).toHaveBeenCalledTimes(1);
+
+        add('div', 'dropdown-menu show');
+        press('Enter');
+        expect(stepScene).toHaveBeenCalledTimes(1);
+      });
+
+      it('leave the key to the host outside of the designer, or while it hides the designer', () => {
+        press('Enter', {}, add('button'));
+        press('Enter', { ctrlKey: true });
+        expect(stepScene).not.toHaveBeenCalled();
+
+        fixture.nativeElement.style.display = 'none';
+        press('Enter');
+        expect(stepScene).not.toHaveBeenCalled();
+      });
     });
   });
 });

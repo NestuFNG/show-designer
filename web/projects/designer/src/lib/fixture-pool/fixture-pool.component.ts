@@ -1963,6 +1963,8 @@ export class FixturePoolComponent implements OnInit, AfterViewInit, OnDestroy {
     // host application has opted in to free editing.
     if (this.configService.freeUniverseEdit) {
       this.configService.universes = this.universes;
+      // they are part of the project, so an undo and the changes kept in the browser bring them back as well
+      this.projectService.project.universes = this.universes;
     }
 
     this.fixtureService.updateCachedFixtures();

@@ -14,6 +14,8 @@ their own, these test that the parts work together the way a user goes through t
 | `pixel-effects.spec.ts`   | a pixel effect on a bar: adding it to a preset, picking its pattern and its palette, the bar lit in its card                                                 |
 | `timeline.spec.ts`        | a scene with a preset on a track of a composition without an audio file, playing, pausing, rewinding, stopping at the end, holding at a hold point until GO  |
 | `projects.spec.ts`        | registering and signing in on the way to saving, saving, opening the saved project again on the next visit and in the project browser, sharing               |
+| `unsaved.spec.ts`         | changes which are not saved: asked about before the page is left and before another project, offered on the next visit, dropped once saved or discarded      |
+| `scenes.spec.ts`          | going through the scenes with the enter key, like through a list of cues                                                                                     |
 | `undo.spec.ts`            | undo and redo with the keyboard and the Edit menu                                                                                                            |
 | `dmx.spec.ts`             | the DMX channels: the channels of each fixture with the values sent on them, the faders lighting the fixtures in the preview until the page is closed        |
 | `layout.spec.ts`          | folding panels with the arrows in the gutters and in the View menu, the layouts of the View menu, kept through a reload                                      |

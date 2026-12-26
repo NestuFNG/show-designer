@@ -6,6 +6,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Observable, Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Project } from '../models/project';
+import { getProjectState } from '../models/project-state';
 import { playedValues } from '../models/played-values';
 import { Scene } from '../models/scene';
 import { UserService } from './user.service';
@@ -24,6 +25,10 @@ export class ProjectService {
 
   // fires, when another project has been loaded, created or imported
   public projectChanged: Subject<void> = new Subject<void>();
+
+  // fires, when a project has been saved, with the state of it which was sent (see getProjectState): the user may have
+  // gone on working on it meanwhile
+  public projectSaved: Subject<{ uuid: string; state: string }> = new Subject<{ uuid: string; state: string }>();
 
   constructor(
     private http: HttpClient,
@@ -100,6 +105,8 @@ export class ProjectService {
       project.universes = this.configService.universes;
     }
 
+    const saved = { uuid: project.uuid, state: getProjectState(project) };
+
     this.saveApi(project).subscribe(
       () => {
         const msg = 'designer.project.save-success';
@@ -110,6 +117,7 @@ export class ProjectService {
         });
 
         this.userService.setAutoLoadProject(project);
+        this.projectSaved.next(saved);
       },
       (response) => {
         const msg = 'designer.project.save-error';

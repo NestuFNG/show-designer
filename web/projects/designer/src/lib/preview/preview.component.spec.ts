@@ -877,6 +877,94 @@ describe('PreviewComponent', () => {
     expect(element('.preview-ai-badge')).toBeNull();
   });
 
+  describe('zooming', () => {
+    const middle = new THREE.Vector3(0, 200, 0);
+
+    function camera(): THREE.PerspectiveCamera {
+      return (component as any).camera;
+    }
+
+    // where the camera is does not need the stage to be drawn, which takes most of the time
+    function openWithoutDrawing() {
+      open();
+      spyOn(component as any, 'render');
+      frame(0);
+    }
+
+    // turn the wheel over a point of the render, given from its middle (-1 to 1), and render each turn
+    function wheel(turns: number, deltaY: number, x = 0, y = 0) {
+      const canvas = renderer().domElement;
+      const bounds = canvas.getBoundingClientRect();
+
+      for (let turn = 0; turn < turns; turn++) {
+        canvas.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY,
+            clientX: bounds.left + (bounds.width * (x + 1)) / 2,
+            clientY: bounds.top + (bounds.height * (1 - y)) / 2,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+        frame(turn);
+      }
+    }
+
+    it('comes close to the stage, and goes far enough away to see all of a large one', () => {
+      project.stageWidthCm = 1300;
+      project.stageHeightCm = 400;
+      project.stageDepthCm = 800;
+      openWithoutDrawing();
+
+      wheel(30, -100);
+      expect(component.controls.getDistance()).toBeCloseTo(100, 0);
+
+      wheel(60, 100);
+      expect(component.controls.getDistance()).toBeCloseTo(Math.hypot(1300, 400, 800) * 2, 0);
+      expect(component.controls.target.distanceTo(middle)).toBeLessThan(5);
+    });
+
+    it('follows the size of the stage', () => {
+      openWithoutDrawing();
+      expect(component.controls.maxDistance).toBe(2000);
+
+      project.stageWidthCm = 6000;
+      previewService.doUpdateStageAndPositions.next();
+      frame(16);
+
+      expect(component.controls.maxDistance).toBeGreaterThan(12000);
+      // the other end of it is not cut off
+      expect(camera().far).toBeGreaterThan(component.controls.maxDistance + 6000);
+    });
+
+    it('goes to where the mouse is, as far as the stage reaches', () => {
+      openWithoutDrawing();
+      const direction = new THREE.Vector3(0.5, 0.3, 0.5).unproject(camera()).sub(camera().position).normalize();
+      const start = camera().position.clone();
+
+      wheel(15, -100, 0.5, 0.3);
+      const way = camera().position.clone().sub(start);
+      expect(way.length()).toBeGreaterThan(500);
+      expect(way.normalize().dot(direction)).toBeGreaterThan(0.99);
+
+      // close to the point it turns around, it goes on towards the mouse
+      wheel(20, -100, 0.5, 0.3);
+      const close = camera().position.clone();
+      wheel(5, -100, 0.5, 0.3);
+      expect(camera().position.distanceTo(close)).toBeGreaterThan(50);
+
+      wheel(100, -100, 0.5, 0.3);
+      expect(component.controls.target.distanceTo(middle)).toBeLessThan(previewService.getStageSize() / 2 + 25);
+    });
+
+    it('never looks at the stage from below the ground', () => {
+      openWithoutDrawing();
+
+      wheel(40, -100, 0, -0.9);
+      expect(camera().position.y).toBeGreaterThanOrEqual(9.9);
+    });
+  });
+
   it('is captioned as a simulation in the free online designer, while it renders', () => {
     TestBed.inject(ConfigService).hardwarePromo = true;
     open();

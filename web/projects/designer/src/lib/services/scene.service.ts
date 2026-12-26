@@ -22,6 +22,9 @@ export class SceneService {
   sceneDeleted: Subject<void> = new Subject<void>();
   sceneSelected: Subject<void> = new Subject<void>();
 
+  // fires after sceneSelected, when the scene next to the one played has been selected (see stepScene)
+  sceneStepped: Subject<void> = new Subject<void>();
+
   // fires, when scenes have been added/removed or their presets have changed
   scenesChanged: Subject<void> = new Subject<void>();
 
@@ -163,6 +166,25 @@ export class SceneService {
     }
 
     this.selectScenes([this.projectService.project.scenes[index]]);
+  }
+
+  // go through the scenes like through a list of cues: play the one below the scenes selected in the list, or the one
+  // above them. The first and the last one are the ends of it.
+  stepScene(forward: boolean) {
+    const scenes = this.projectService.project?.scenes || [];
+    const selected = scenes.map((scene, index) => (this.sceneIsSelected(scene) ? index : -1)).filter((index) => index >= 0);
+    let index = 0;
+
+    if (selected.length > 0) {
+      index = forward ? Math.max(...selected) + 1 : Math.min(...selected) - 1;
+    }
+
+    if (!scenes[index]) {
+      return;
+    }
+
+    this.selectScene(index);
+    this.sceneStepped.next();
   }
 
   // select the passed scenes and, if passed, the preset to be edited inside them

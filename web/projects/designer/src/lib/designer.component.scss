@@ -1864,3 +1864,10 @@ $sd-rail-icons-height: 1px + $sd-space-1 + 5 * $sd-rail-icon-size + 4 * $sd-rail
     background: linear-gradient(to right, rgba(253, 126, 20, 0.45), rgba(253, 126, 20, 0));
   }
 }
+
+// While the designer is open, two fingers on the touchpad don't go back a page: the 3D stage is zoomed and the timeline
+// is scrolled with them, and a swipe too far left the designer.
+html.designer-open,
+html.designer-open body {
+  overscroll-behavior-x: none;
+}

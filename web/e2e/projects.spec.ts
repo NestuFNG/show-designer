@@ -190,8 +190,8 @@ test.describe('Saving and opening projects', () => {
       api.addProject('someone@example.com', savedShow('Not mine', 'Elsewhere'));
       await designer.open();
 
+      // (nothing has been changed, so there is nothing to ask about)
       await designer.menu('Project', 'Open');
-      await designer.dialog('Unsaved changes will be lost. Do you really want to proceed?').getByRole('button', { name: 'OK' }).click();
 
       // Jane's projects, by their names
       const browser = designer.dialog('Projects');
