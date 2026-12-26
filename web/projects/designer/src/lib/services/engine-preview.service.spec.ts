@@ -413,6 +413,78 @@ describe('EnginePreviewService', () => {
     expect(fake.callsOf('le_select_scene')).toEqual([[1, 1, 1]]);
   });
 
+  describe('fading between the scenes', () => {
+    const before = Number.MAX_SAFE_INTEGER / 1e6;
+
+    beforeEach(() => {
+      sceneService.selectScenes([project.scenes[0]]);
+      service.getChannelValues(0);
+      fake.calls = [];
+    });
+
+    it('fades from the scene played to the next one, from the moment it was picked', () => {
+      spyOn(performance, 'now').and.returnValue(5000);
+      sceneService.stepScene(true);
+
+      service.getChannelValues(5010);
+      service.getChannelValues(5026);
+
+      // (once, before the scenes selected are told like with each frame)
+      expect(fake.callsOf('le_fade_scene')).toEqual([
+        [1, 5000000, 0, 0],
+        [1, 5000000, 1, 1],
+      ]);
+      expect(fake.callsOf('le_live_reset')).toEqual([]);
+      expect(fake.calls.map(([name]) => name).lastIndexOf('le_fade_scene')).toBeLessThan(
+        fake.calls.map(([name]) => name).lastIndexOf('le_select_scene')
+      );
+      expect(fake.callsOf('le_select_scene').slice(-1)).toEqual([[1, 1, 1]]);
+    });
+
+    it('goes on fading, when the next scene is picked before it is over', () => {
+      sceneService.stepScene(true);
+      sceneService.stepScene(false);
+      service.getChannelValues(before);
+
+      expect(fake.callsOf('le_fade_scene').map(([, , scene, selected]) => [scene, selected])).toEqual([
+        [0, 0],
+        [1, 1],
+        [1, 0],
+        [0, 1],
+      ]);
+      expect(fake.callsOf('le_live_reset')).toEqual([]);
+    });
+
+    it('switches at once to a scene which was clicked, whatever still fades', () => {
+      sceneService.stepScene(true);
+      sceneService.selectScenes([project.scenes[0]]);
+      service.getChannelValues(before);
+      service.getChannelValues(before);
+
+      expect(fake.callsOf('le_fade_scene')).toEqual([]);
+      expect(fake.callsOf('le_live_reset')).toEqual([[1]]);
+    });
+
+    it('leaves out a scene the show does not know', () => {
+      sceneService.selectedScenes = [new Scene({ uuid: 'unknown' })];
+      sceneService.stepScene(true);
+      service.getChannelValues(before);
+
+      expect(fake.callsOf('le_fade_scene').map(([, , scene, selected]) => [scene, selected])).toEqual([[0, 1]]);
+    });
+
+    it('ends them for the scenes of the AI looks', () => {
+      sceneService.stepScene(true);
+      service.previewAiScene(new Scene({ uuid: 'ai' }), []);
+      service.getChannelValues(before);
+      service.endAiScene();
+      service.getChannelValues(before);
+
+      expect(fake.callsOf('le_fade_scene')).toEqual([]);
+      expect(fake.callsOf('le_live_reset')).toEqual([[jasmine.any(Number)]] as any);
+    });
+  });
+
   it('plays the timeline of the composition playing, with its holds', () => {
     timelineService.selectedComposition = project.compositions[0];
     timelineService.playState = 'playing';

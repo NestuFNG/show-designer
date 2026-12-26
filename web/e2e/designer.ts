@@ -271,6 +271,15 @@ export class Designer {
   // how much of the 3D preview is lit in a color (red, green or blue): the share of its pixels where that color is
   // bright and much stronger than the others (more than an orange)
   async previewLitIn(color: 'red' | 'green' | 'blue'): Promise<number> {
+    return (await this.previewColor(color)).lit;
+  }
+
+  // how bright the 3D preview is in a color on average (0 to 255)
+  async previewBrightness(color: 'red' | 'green' | 'blue'): Promise<number> {
+    return (await this.previewColor(color)).average;
+  }
+
+  private async previewColor(color: 'red' | 'green' | 'blue'): Promise<{ lit: number; average: number }> {
     const screenshot = await this.preview.screenshot();
     const channel = ['red', 'green', 'blue'].indexOf(color);
 
@@ -288,15 +297,17 @@ export class Designer {
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
 
         let lit = 0;
+        let sum = 0;
         for (let i = 0; i < pixels.length; i += 4) {
           const value = pixels[i + channel];
+          sum += value;
           const others = [0, 1, 2].filter((other) => other !== channel).map((other) => pixels[i + other]);
           if (value > 100 && others.every((other) => value > 3 * other)) {
             lit++;
           }
         }
 
-        return lit / (pixels.length / 4);
+        return { lit: lit / (pixels.length / 4), average: sum / (pixels.length / 4) };
       },
       { png: screenshot.toString('base64'), channel }
     );

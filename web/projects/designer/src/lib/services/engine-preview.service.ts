@@ -10,7 +10,7 @@ import { ConfigService } from './config.service';
 import { FixtureService } from './fixture.service';
 import { PresetService } from './preset.service';
 import { ProjectService } from './project.service';
-import { SceneService } from './scene.service';
+import { ScenesPlayed, SceneService } from './scene.service';
 import { TimelineService } from './timeline.service';
 
 // How the engine stands: not loaded yet, being loaded, ready, not to be had (engine.wasm is not there, or the browser
@@ -115,6 +115,12 @@ export class EnginePreviewService implements OnDestroy {
   // the preview plays while it is there (see previewAiScene)
   private aiScene: { scene: Scene; presets: Preset[]; startMillis: number };
 
+  // the scenes the preview fades to with its next frame, one after the other, and when they were selected
+  private fades: { played: ScenesPlayed; atMillis: number }[] = [];
+
+  // the scenes were selected at once: whatever still fades is over with the next frame
+  private endFades = false;
+
   // engine.wasm not there: when it is asked for again, and how long the next wait is
   private retryAtMillis = 0;
   private retryDelayMillis = EnginePreviewService.firstRetryMillis;
@@ -141,6 +147,14 @@ export class EnginePreviewService implements OnDestroy {
     }
 
     this.projectService.projectChanged.subscribe(() => (this.changed = true));
+
+    this.sceneService.scenesPlayed.subscribe((played) => {
+      if (played.fading) {
+        this.fades.push({ played, atMillis: performance.now() });
+      } else {
+        this.stopFades();
+      }
+    });
   }
 
   private get project(): Project {
@@ -190,6 +204,7 @@ export class EnginePreviewService implements OnDestroy {
   previewAiScene(scene: Scene, presets: Preset[], startMillis = 0) {
     this.aiScene = { scene, presets, startMillis };
     this.changed = true;
+    this.stopFades();
   }
 
   endAiScene() {
@@ -197,6 +212,28 @@ export class EnginePreviewService implements OnDestroy {
       this.aiScene = undefined;
       this.changed = true;
     }
+  }
+
+  private stopFades() {
+    this.fades = [];
+    this.endFades = true;
+  }
+
+  // Hand the engine the fades between the scenes since the last frame. The clock of the preview is the one of the browser:
+  // a fade started while the preview was hidden is over once it is shown again.
+  private setFades(show: EngineShow, timeMillis: number) {
+    const numbers = (scenes: Scene[]) => scenes.map((scene) => show.index.scenes.indexOf(scene.uuid)).filter((number) => number >= 0);
+
+    if (this.endFades) {
+      show.endFades();
+      this.endFades = false;
+    }
+
+    for (const { played, atMillis } of this.fades) {
+      show.fadeScenes(Math.min(atMillis, timeMillis), numbers(played.from), numbers(played.to));
+    }
+
+    this.fades = [];
   }
 
   // Compile the project again on the next frame, whatever changed (a change the project's JSON doesn't show)
@@ -378,6 +415,8 @@ export class EnginePreviewService implements OnDestroy {
       const selectedStep = this.presetService.selectedStep;
       const step = preset >= 0 && selectedStep ? (index.steps[preset] || []).indexOf(selectedStep.uuid) : -1;
       show.selectPreset(preset, step, project.stepPreviewRunning ? project.stepPreviewStartMillis || 0 : undefined);
+
+      this.setFades(show, timeMillis);
 
       const scenes: number[] = [];
 
