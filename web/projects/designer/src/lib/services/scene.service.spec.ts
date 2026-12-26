@@ -96,6 +96,22 @@ describe('SceneService', () => {
     expect(playing()).toEqual(['verse']);
   });
 
+  it('fades to the scene next to the one played, and switches at once to one which is selected', () => {
+    const played: { from: string[]; to: string[]; fading: boolean }[] = [];
+    const uuids = (scenes: Scene[]) => scenes.map((played) => played.uuid);
+    service.scenesPlayed.subscribe(({ from, to, fading }) => played.push({ from: uuids(from), to: uuids(to), fading }));
+
+    service.selectScene(0);
+    service.stepScene(true);
+    service.selectScenes([scene('verse')]);
+
+    expect(played).toEqual([
+      { from: [], to: ['verse'], fading: false },
+      { from: ['verse'], to: ['chorus'], fading: true },
+      { from: ['chorus'], to: ['verse'], fading: false },
+    ]);
+  });
+
   it('does nothing without a scene to go to', () => {
     project.scenes = [];
     service.stepScene(true);

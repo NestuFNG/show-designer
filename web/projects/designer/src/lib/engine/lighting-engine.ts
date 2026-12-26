@@ -26,6 +26,9 @@ export interface EngineExports {
   le_set_step_preview(engine: number, running: number, startMicros: bigint): void;
   le_select_scene(engine: number, scene: number, selected: number): void;
   le_clear_scenes(engine: number): void;
+  // (not there in an engine.wasm up to the revision 2fc99b8, which a host may still serve: it plays without the fades)
+  le_fade_scene?(engine: number, nowMicros: bigint, scene: number, selected: number): void;
+  le_live_reset?(engine: number): void;
   le_set_position(engine: number, nowMicros: bigint, positionMicros: bigint, running: number): void;
   le_forget_holds(engine: number, fromPositionMicros: bigint): void;
   le_add_hold(engine: number, positionMicros: bigint, heldMicros: bigint): void;
@@ -181,6 +184,31 @@ export class EngineShow {
     for (const scene of scenes) {
       this.engine.le_select_scene(this.handle, scene, 1);
     }
+  }
+
+  // From this moment of the clock of the preview on, some scenes fade out and others fade in, over the times each of
+  // them is set to. The scenes selected with each frame (see selectScenes) leave these fades alone.
+  fadeScenes(nowMillis: number, from: number[], to: number[]) {
+    if (!this.engine.le_fade_scene) {
+      return;
+    }
+
+    // (a show which has just been compiled has not played the ones before yet)
+    this.selectScenes(from);
+
+    for (const [scenes, selected] of [
+      [from, 0],
+      [to, 1],
+    ] as [number[], number][]) {
+      for (const scene of scenes) {
+        this.engine.le_fade_scene(this.handle, micros(Math.max(nowMillis, 0)), scene, selected);
+      }
+    }
+  }
+
+  // the scenes selected are on at once, the others off, whatever faded
+  endFades() {
+    this.engine.le_live_reset?.(this.handle);
   }
 
   // the hold points the timeline went through, with the time held at each

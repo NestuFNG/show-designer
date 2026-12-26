@@ -10,8 +10,8 @@ Status: steps 1 to 3 online by 12 December 2026, step 4 the same day: the design
 channels with `engine.wasm` only. The TypeScript engine (its computing of the values and the universes, the switch and
 the comparison of the two) is deleted. Its maths in `models` stays where the editors draw with it (the curves and the
 pixel patterns of the effect cards, the step list, the AI looks compiler). Every host of the library serves
-`engine.wasm` (`engineUrl`). The engine is the revision `2fc99b8` of `Rocket-Show/lighting-engine` (its `main`, since
-12 December 2026: `9801adf` plus the tempo of the project).
+`engine.wasm` (`engineUrl`). The engine is the revision `4ae8b91` of `Rocket-Show/lighting-engine` (its `main`, since
+26 December 2026: `2fc99b8` plus the fades of the preview).
 
 ## 1. Decisions
 
@@ -106,6 +106,12 @@ What the implementation decided differently from the table above:
   engine, `2fc99b8`), else at 120 beats a minute. Up to `9801adf` it knew no tempo of a project, and the designer
   handed it one as a hidden composition selected (`~project-tempo`), which is gone.
 
+- **The fades between the scenes.** The enter key goes from one scene to the next over the fades of both
+  (`le_fade_scene`, since `4ae8b91`), as GO does on a Rocket Show; a scene clicked is on at once (`le_live_reset` ends
+  the fades), so nobody waits for what is edited. A host which serves an older `engine.wasm` switches at once with the
+  enter key as well. The live preview on the lights of a Rocket Show switches at once: it is only told which scenes are
+  selected.
+
 ## 4. A recompile has to feel instant
 
 An edit reaches the preview on the next animation frame. That gives the compile of a rig of 60 fixtures a budget of 10
@@ -186,4 +192,4 @@ else cloned from GitHub), and the production build of the app serves it at `asse
 while the switch is on (by default in the online app). CI builds it as well. The library leaves it out: a host serves one and passes `engineUrl`.
 
 Sources: the lighting engine (`Rocket-Show/lighting-engine`: `concept.md`, `docs/format.md`, `README.md`,
-`conformance/DIFFERENCES.md`). Read on 11 November 2026, the revisions `ed1768c`, `5f84480` and `9801adf` again on 21 November 2026, `2fc99b8` on 12 December 2026.
+`conformance/DIFFERENCES.md`). Read on 11 November 2026, the revisions `ed1768c`, `5f84480` and `9801adf` again on 21 November 2026, `2fc99b8` on 12 December 2026, `4ae8b91` on 26 December 2026.

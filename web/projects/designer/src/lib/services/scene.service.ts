@@ -10,6 +10,12 @@ import { ProjectService } from './project.service';
 import { UuidService } from './uuid.service';
 import { LivePreviewService } from './live-preview.service';
 
+export interface ScenesPlayed {
+  from: Scene[];
+  to: Scene[];
+  fading: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -21,6 +27,10 @@ export class SceneService {
 
   sceneDeleted: Subject<void> = new Subject<void>();
   sceneSelected: Subject<void> = new Subject<void>();
+
+  // fires when scenes are selected, with the ones played before: the preview fades from them to the ones selected now, or
+  // switches at once
+  scenesPlayed: Subject<ScenesPlayed> = new Subject<ScenesPlayed>();
 
   // fires after sceneSelected, when the scene next to the one played has been selected (see stepScene)
   sceneStepped: Subject<void> = new Subject<void>();
@@ -169,7 +179,7 @@ export class SceneService {
   }
 
   // go through the scenes like through a list of cues: play the one below the scenes selected in the list, or the one
-  // above them. The first and the last one are the ends of it.
+  // above them, over the fades of both, as GO does on Rocket Show. The first and the last one are the ends of it.
   stepScene(forward: boolean) {
     const scenes = this.projectService.project?.scenes || [];
     const selected = scenes.map((scene, index) => (this.sceneIsSelected(scene) ? index : -1)).filter((index) => index >= 0);
@@ -183,12 +193,14 @@ export class SceneService {
       return;
     }
 
-    this.selectScene(index);
+    this.selectScenes([scenes[index]], undefined, true);
     this.sceneStepped.next();
   }
 
-  // select the passed scenes and, if passed, the preset to be edited inside them
-  selectScenes(scenes: Scene[], preset?: Preset) {
+  // Select the passed scenes and, if passed, the preset to be edited inside them. They are played at once, so nobody has
+  // to wait for what is edited, or over their fades.
+  selectScenes(scenes: Scene[], preset?: Preset, fading = false) {
+    const from = this.selectedScenes;
     this.effectService.selectedEffect = undefined;
     this.selectedScenes = scenes;
 
@@ -206,6 +218,7 @@ export class SceneService {
     this.presetService.previewSelectionChanged.next();
     this.livePreviewService.previewLive();
 
+    this.scenesPlayed.next({ from, to: scenes, fading });
     this.sceneSelected.next();
   }
 

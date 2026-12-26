@@ -1,5 +1,5 @@
 import { FakeEngine } from './fake-engine.spec';
-import { CompileCode, engineFunctions, loadLightingEngine, micros, missingExports } from './lighting-engine';
+import { CompileCode, engineFunctions, LightingEngine, loadLightingEngine, micros, missingExports } from './lighting-engine';
 
 describe('LightingEngine', () => {
   let fake: FakeEngine;
@@ -115,6 +115,35 @@ describe('LightingEngine', () => {
       expect(fake.callsOf('le_clear_overrides')).toEqual([[1]]);
       expect(fake.callsOf('le_set_override')).toEqual([[1, 0, 3, 255]]);
       expect(fake.callsOf('le_clear_audio')).toEqual([[1]]);
+    });
+
+    it('fades from some scenes to others, from a moment on', () => {
+      const show = fake.engine.play(new Uint8Array([1]), index, 0);
+
+      show.fadeScenes(1500, [0], [2, 3]);
+      show.endFades();
+
+      // (the ones before are selected first, for a show which has just been compiled)
+      expect(fake.callsOf('le_clear_scenes')).toEqual([[1]]);
+      expect(fake.callsOf('le_select_scene')).toEqual([[1, 0, 1]]);
+      expect(fake.callsOf('le_fade_scene')).toEqual([
+        [1, 1500000, 0, 0],
+        [1, 1500000, 2, 1],
+        [1, 1500000, 3, 1],
+      ]);
+      expect(fake.callsOf('le_live_reset')).toEqual([[1]]);
+    });
+
+    it('switches at once with an engine.wasm which does not know the fades yet', () => {
+      const exports = fake.exports as any;
+      const older = new Proxy({}, { get: (_, name: string) => (/^le_(fade_scene|live_reset)$/.test(name) ? undefined : exports[name]) });
+      const show = new LightingEngine(older as any).play(new Uint8Array([1]), index, 0);
+
+      show.fadeScenes(1500, [0], [2]);
+      show.endFades();
+
+      expect(missingExports(older)).toEqual([]);
+      expect(fake.calls.filter(([name]) => name === 'le_select_scene' || name === 'le_fade_scene')).toEqual([]);
     });
 
     it('hands over a frame of audio of at most 21 values', () => {
