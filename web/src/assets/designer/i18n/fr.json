@@ -19,6 +19,7 @@
       "warning-proceed-unsaved": "Les modifications non enregistrées seront perdues. Voulez-vous vraiment continuer ?",
       "language": "Langue",
       "ms": "ms",
+      "seconds": "s",
       "percent": "%",
       "beats": "temps",
       "transition-curve": "Courbe",

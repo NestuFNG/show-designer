@@ -58,7 +58,7 @@ test.describe('The lighting engine', () => {
     // it fades in over 10 seconds
     await red.getByRole('button', { name: '...' }).click();
     const settings = page.getByRole('dialog').filter({ hasText: 'Fade In' });
-    await settings.locator('.form-group').filter({ hasText: 'Fade In' }).getByRole('textbox').fill('10000');
+    await settings.locator('.form-group').filter({ hasText: 'Fade In' }).getByRole('textbox').fill('10');
     await settings.getByRole('button', { name: 'OK' }).click();
     await expect(settings).toBeHidden();
     await scenes.locator('.tree-node').nth(0).click();
@@ -80,6 +80,48 @@ test.describe('The lighting engine', () => {
     expect(between).toBeLessThan(dark + (full - dark) * 0.9);
     await expect.poll(brightness, { timeout: 25_000 }).toBeGreaterThan(dark + (full - dark) * 0.97);
   });
+});
+
+test('moves the heads from one position to the next while the scenes fade', async ({ designer, api, page, request }) => {
+  test.skip(!(await request.get('/assets/engine/engine.wasm')).ok(), 'engine.wasm is not built (engine/build.sh)');
+
+  // two scenes pointing the head to one side and to the other, over ten seconds
+  api.patchTemplate({ profile: 'test/moving-head', name: 'Head' });
+  const template = api.projects.get(1).object;
+  const [scene, preset, fixtures] = [template.scenes[0], template.presets[0], template.presetFixtures];
+  const pointed = (uuid: string, pan: number) => ({
+    ...preset,
+    uuid,
+    name: uuid,
+    fixtures,
+    steps: [{ uuid: uuid + '-step', startMillis: 0, fixtureCapabilityValues: [{ type: 'Pan', valuePercentage: pan }] }],
+  });
+  template.presets = [pointed('left', 0.2), pointed('right', 0.8)];
+  template.scenes = ['left', 'right'].map((name, sortIndex) => ({
+    ...scene,
+    uuid: 'scene-' + name,
+    name,
+    sortIndex,
+    presetUuids: [name],
+    fadeInMillis: 10000,
+    fadeOutMillis: 10000,
+  }));
+  template.selectedSceneUuids = ['scene-left'];
+  template.selectedPresetUuid = 'left';
+  await designer.open();
+
+  // the DMX channels show where the head is sent, and leave the enter key to the scenes
+  await designer.menu('Settings', 'DMX channels');
+  const pan = designer.dialog('DMX channels').locator('.dmx-group').filter({ hasText: 'Head' }).locator('.dmx-value').first();
+  const value = async () => Number(await pan.textContent());
+  await expect.poll(value).toBe(51);
+
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1500);
+  const between = await value();
+  expect(between).toBeGreaterThan(55);
+  expect(between).toBeLessThan(195);
+  await expect.poll(value, { timeout: 25_000 }).toBe(204);
 });
 
 test('leaves the stage dark and says why without the lighting engine', async ({ designer, page }) => {
