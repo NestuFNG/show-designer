@@ -566,7 +566,12 @@ export class DesignerComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const designer: HTMLElement = this.elementRef.nativeElement;
-    const inDesigner = event.target === document || event.target === document.body || designer.contains(event.target);
+    // (the DMX channels, the only dialog the key passes, are in front of the designer rather than in it)
+    const inDesigner =
+      event.target === document ||
+      event.target === document.body ||
+      designer.contains(event.target) ||
+      !!event.target.closest('modal-container');
     const dialogs = Array.from(document.querySelectorAll('modal-container')).filter((dialog) => !dialog.querySelector('.modal-dmx'));
 
     if (

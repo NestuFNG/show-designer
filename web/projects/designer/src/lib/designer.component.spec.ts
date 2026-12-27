@@ -978,13 +978,16 @@ describe('DesignerComponent', () => {
         press('Enter');
         expect(stepScene).not.toHaveBeenCalled();
 
-        add('div', 'modal-dmx', dialog);
+        const channels = add('div', 'modal-dmx', dialog);
         press('Enter');
-        expect(stepScene).toHaveBeenCalledTimes(1);
+        // (they are in focus once they are opened)
+        press('Enter', {}, dialog);
+        press('Enter', {}, channels);
+        expect(stepScene).toHaveBeenCalledTimes(3);
 
         add('div', 'dropdown-menu show');
         press('Enter');
-        expect(stepScene).toHaveBeenCalledTimes(1);
+        expect(stepScene).toHaveBeenCalledTimes(3);
       });
 
       it('leave the key to the host outside of the designer, or while it hides the designer', () => {

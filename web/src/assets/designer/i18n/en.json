@@ -19,6 +19,7 @@
       "warning-proceed-unsaved": "Unsaved changes will be lost. Do you really want to proceed?",
       "language": "Language",
       "ms": "ms",
+      "seconds": "s",
       "percent": "%",
       "beats": "beats",
       "transition-curve": "Curve",

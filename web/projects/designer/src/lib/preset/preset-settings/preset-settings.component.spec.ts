@@ -109,7 +109,7 @@ describe('PresetSettingsComponent', () => {
   it('shows the preset as it is', () => {
     expect(element.querySelector('.modal-title').textContent.trim()).toBe('Red');
     expect(nameInput().value).toBe('Red');
-    expect(timeInputs().map((input) => input.value)).toEqual(['1000', '', '200', '0']);
+    expect(timeInputs().map((input) => input.value)).toEqual(['1', '', '0.2', '0']);
     expect(curveSelects().map((curveSelect) => curveSelect.value)).toEqual(['linear', 'linear']);
   });
 
@@ -144,8 +144,8 @@ describe('PresetSettingsComponent', () => {
   });
 
   it('plays the preset over the times typed in, or over the whole scene while they are empty', () => {
-    type(timeInputs()[0], '500');
-    type(timeInputs()[1], '4000');
+    type(timeInputs()[0], '0.5');
+    type(timeInputs()[1], '4');
     ok();
 
     expect(preset.startMillis).toBe(500);
@@ -174,8 +174,8 @@ describe('PresetSettingsComponent', () => {
   });
 
   it('fades the preset in and out over the times and the curves picked', () => {
-    type(timeInputs()[2], '300');
-    type(timeInputs()[3], '700');
+    type(timeInputs()[2], '0.3');
+    type(timeInputs()[3], '0,7');
     select(curveSelects()[0], 'ease-in');
     select(curveSelects()[1], 'snap');
     (element.querySelector('#fadeInPre') as HTMLInputElement).click();
@@ -202,7 +202,7 @@ describe('PresetSettingsComponent', () => {
 
   it('changes nothing when it is cancelled', () => {
     type(nameInput(), 'Deep red');
-    type(timeInputs()[2], '300');
+    type(timeInputs()[2], '0.3');
 
     (element.querySelector('.modal-footer a') as HTMLElement).click();
 

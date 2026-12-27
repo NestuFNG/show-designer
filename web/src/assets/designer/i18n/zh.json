@@ -19,6 +19,7 @@
       "warning-proceed-unsaved": "未保存的更改将丢失。您真的要继续吗？",
       "language": "语言",
       "ms": "毫秒",
+      "seconds": "秒",
       "percent": "%",
       "beats": "拍",
       "transition-curve": "曲线",

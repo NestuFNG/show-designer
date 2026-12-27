@@ -10,8 +10,9 @@ Status: steps 1 to 3 online by 12 December 2026, step 4 the same day: the design
 channels with `engine.wasm` only. The TypeScript engine (its computing of the values and the universes, the switch and
 the comparison of the two) is deleted. Its maths in `models` stays where the editors draw with it (the curves and the
 pixel patterns of the effect cards, the step list, the AI looks compiler). Every host of the library serves
-`engine.wasm` (`engineUrl`). The engine is the revision `4ae8b91` of `Rocket-Show/lighting-engine` (its `main`, since
-26 December 2026: `2fc99b8` plus the fades of the preview).
+`engine.wasm` (`engineUrl`). The engine is the revision `239496e` of `Rocket-Show/lighting-engine` (its `main`, since
+27 December 2026: `2fc99b8` plus the fades of the preview and heads which travel between their positions while scenes
+fade, behaviour version 3).
 
 ## 1. Decisions
 
@@ -192,4 +193,4 @@ else cloned from GitHub), and the production build of the app serves it at `asse
 while the switch is on (by default in the online app). CI builds it as well. The library leaves it out: a host serves one and passes `engineUrl`.
 
 Sources: the lighting engine (`Rocket-Show/lighting-engine`: `concept.md`, `docs/format.md`, `README.md`,
-`conformance/DIFFERENCES.md`). Read on 11 November 2026, the revisions `ed1768c`, `5f84480` and `9801adf` again on 21 November 2026, `2fc99b8` on 12 December 2026, `4ae8b91` on 26 December 2026.
+`conformance/DIFFERENCES.md`). Read on 11 November 2026, the revisions `ed1768c`, `5f84480` and `9801adf` again on 21 November 2026, `2fc99b8` on 12 December 2026, `4ae8b91` on 26 December 2026, `239496e` on 27 December 2026.
